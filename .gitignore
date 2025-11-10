@@ -8,4 +8,5 @@ warehouse.db
 .cache
 .local
 .bash_history
+.idea/
 **/*.parquet
