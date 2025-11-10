@@ -184,6 +184,35 @@ Please include instructions about your strategy and important decisions you made
 
 _Please provide an explaination to your implementation approach and the additional questions **here**_
 
+Data quality measures - 
+Pre-ingest cecks - 
+1. File existence & accessibility
+2. Sample read for schema inference.
+3. Required columns presence - Verifies required columns are present: Id, PostId, VoteTypeId, CreationDate. Fails ingestion if any required column is missing.
+4. Extra columns detection (logged) - Detects any extra fields (for example UserId, BountyAmount) and logs a warning. Extra columns are preserved in the target table.
+5. CreationDate sanity (future dates) - check if any future date is there in the data.
+
+During ingestion  - 
+1. Deduplication & idempotency - The pipeline inserts only rows whose Id does not already exist in the target table. This is implemented with a LEFT JOIN anti-pattern.
+
+Post-ingest checks - 
+1. Row count / insert accounting - Compares previous table count vs new total to report how many rows were inserted.
+2. Staging cleanup
+
+Assumptions made - 
+While checking the data, found that there are some extra columns in the data - user_id and BountyAmount. Although in most of the rows we have have only 4 columns - Id, PostId, VoteTypeId and CreationDate. So, considered only these 4 columns. For ingestion, i have only logged the behaviour , haven;t dropped any columns or data. 
+Also, found that there are rows in which Id is different but the value on other three columns are exactly same, even the timestamp value. Checked this through sql query by grouping on three columns other than Id column and found multiple rows with duplicates. It might be the business behaviour or some source system glitch.
+
+Scaling solution - 
+To handle data at the scale of TBs (10 TBs in this case and still increasing), i would suggest to move from single-node DuckDB → distributed storage (object store) + distributed compute (Spark/Databricks or EMR/Glue), store columnar files (Parquet/Delta), apply partitioning/compaction+clustering, adopt incremental/CDC ingestion, implement scalable dedupe and DQ, and add production-grade orchestration, monitoring, and data governance.
+
+For ex - Use Azure Databricks 
+For storage - we can use ADLS Gen2 (it is designed for big data loads)
+For processing - we can use Databricks. It has Delta table and it is optimized to handle data at this scale. It can handle schema evolution, schema enforcement, data quality checks automatically (if we use Delta live tables) and since almost 5 TB data is coming every day, we also need check if the new data is completely new or it has updates on existing data as well. 
+For that it has APIs like Auto Loader that can work on both batch and streaming workloads, and can handle these scanarios very well. It is also imposes idempotent operations.
+Apart from these we have other solutions as well, and that depends on the business requirement which one we need to use.
+
+
 ## AI Tool Usage
 
 While we encourage the use of AI tools as part of the learning process but to ensure transparency, please provide the following information regarding the use of AI tools in this submission:
